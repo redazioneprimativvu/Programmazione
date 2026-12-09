@@ -46,6 +46,9 @@ body.tg .layout{grid-template-columns:1fr}
 body.tn{
   --accent:#1f9d63; --tint:#cdeedb; --tint-line:#a9dcc0; --tint-ink:#15683f; --tint-soft:#e6f6ed;
 }
+body.tl{
+  --accent:#d9670b; --tint:#fbe0c4; --tint-line:#f1c597; --tint-ink:#8a3f05; --tint-soft:#fdf0e2;
+}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--navy);color:#fff;padding:14px 28px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
@@ -134,6 +137,7 @@ tfoot td.tl small:empty{display:none}
 tfoot td.tv{text-align:center;font-weight:800;font-size:1.4em;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}
 td.g{border-left:1px solid var(--line)}
 td.ac{width:148px;white-space:nowrap}
+.panel[data-e=pt] td.ac,.panel[data-e=tn] td.ac,.panel[data-e=pt] th.ac,.panel[data-e=tn] th.ac{width:184px}
 .rb{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:15px;padding:5px 7px;border-radius:6px}
 .rb:hover{background:var(--tint);color:var(--tint-ink)}
 .rb.del:hover{background:#fdeaea;color:var(--red)}
@@ -143,6 +147,7 @@ td.ac{width:148px;white-space:nowrap}
 .tb.b-no{background:#fff3d6;color:#a56a00;border-color:#e9b949}
 .tb.b-del{background:#fdeaea;color:#c62828;border-color:#e57373}
 .tb.b-cp{background:#e0f3ee;color:#0f7a68;border-color:#14a38b}
+.tb.b-tl{background:#fde9d3;color:#b4540a;border-color:#e58a35}
 .tb svg{display:block;margin:auto}
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -594,7 +599,7 @@ const firebaseConfig = {
 };
 
 const MAX_TITOLO=52, RETENTION_DAYS=30;
-const EM=[{id:'pt',nome:'Prima Tivvù'},{id:'tn',nome:'Telenostra'}];             // le scalette dei servizi
+const EM=[{id:'pt',nome:'Prima Tivvù'},{id:'tn',nome:'Telenostra'},{id:'tl',nome:'TG Locale'}];             // le scalette dei servizi
 const TABS=[...EM,{id:'so',nome:'Social',social:true}];                          // tutte le schede
 const DEF_TIP=['Post','Reel','Storia','Carosello','Video'],DEF_SOC=['Instagram','TikTok','Facebook','YouTube','X'];
 const MAX_POST=90;
@@ -659,7 +664,7 @@ function blank(){
   TABS.forEach(e=>{
     const rows={},order=[];
     if(e.social){for(let i=0;i<5;i++){const id='s'+i;rows[id]=newPost();order.push(id);}}   // social, senza pausa
-    else for(let i=0;i<6;i++){const id='s'+i;rows[id]=newRow();order.push(id);if(i===2)order.push('P');}   // 3 servizi, pausa, 3 servizi
+    else for(let i=0;i<6;i++){const id='s'+i;rows[id]=newRow();order.push(id);if(i===2&&e.id!=='tl')order.push('P');}   // 3 servizi, pausa, 3 servizi
     s[e.id]={order,rows};
   });
   return s;
@@ -671,9 +676,9 @@ function merge(base,src){
     const rows={},mk=e.social?newPost:newRow;
     Object.keys(d.rows).forEach(id=>{if(d.rows[id]&&typeof d.rows[id]==='object')rows[id]=Object.assign(mk(),d.rows[id]);});
     const seen=new Set(),order=[];
-    (Array.isArray(d.order)?d.order:[]).forEach(id=>{if(typeof id==='string'&&(id==='P'||rows[id])&&!seen.has(id)){seen.add(id);order.push(id);}});
+    (Array.isArray(d.order)?d.order:[]).forEach(id=>{if(typeof id==='string'&&((id==='P'&&e.id!=='tl')||rows[id])&&!seen.has(id)){seen.add(id);order.push(id);}});
     Object.keys(rows).sort().forEach(id=>{if(!seen.has(id)){seen.add(id);order.push(id);}});
-    if(!e.social&&!seen.has('P'))order.splice(Math.min(3,order.length),0,'P');
+    if(!e.social&&e.id!=='tl'&&!seen.has('P'))order.splice(Math.min(3,order.length),0,'P');
     base[e.id]={order,rows};
   });
   base.extras=(src.extras&&typeof src.extras==='object')?src.extras:{};
@@ -809,6 +814,7 @@ function showTab(){
   document.body.classList.toggle('tg',active==='tg');
   if(active==='tg'){ensureSC();renderTG();}
   document.body.classList.toggle('tn',active==='tn');
+  document.body.classList.toggle('tl',active==='tl');
   document.body.classList.toggle('so',active==='so');
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.e===active));
   document.querySelectorAll('.panel').forEach(t=>t.classList.toggle('on',t.dataset.e===active));
@@ -832,7 +838,7 @@ function makeRow(e,id){
       <td class="g np"><input type="checkbox" class="ck" data-f="c2"></td>
       <td class="t np" data-f="o2"></td>
       <td class="du"><input type="text" class="du" data-f="du" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="8" placeholder="m:ss" title="Durata del servizio. Scrivi 130 per 1:30, 45 per 0:45, 3 per 3:00"></td>
-      <td class="ac np"><button class="tb b-add" data-act="add" title="Inserisci un servizio sotto">＋</button><button class="tb b-no" data-act="no" title="Non va più in onda: barra la riga">⊘</button><button class="tb b-del" data-act="del" title="Elimina riga">🗑</button><button class="tb b-cp" data-act="next" title="Copia sulla scaletta di domani"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></td>`;
+      <td class="ac np"><button class="tb b-add" data-act="add" title="Inserisci un servizio sotto">＋</button><button class="tb b-no" data-act="no" title="Non va più in onda: barra la riga">⊘</button><button class="tb b-del" data-act="del" title="Elimina riga">🗑</button><button class="tb b-cp" data-act="next" title="Copia sulla scaletta di domani"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>${e!=='tl'?'<button class="tb b-tl" data-act="tl" title="Invia al TG Locale"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h13"/><path d="M12 6l6 6-6 6"/><path d="M21 5v14"/></svg></button>':''}</td>`;
   }
   return tr;
 }
@@ -1298,6 +1304,25 @@ async function copyNext(e,id){
     toast('Copiato sulla scaletta di '+longDate(day));
   }catch(err){showErr(err);}
 }
+/* invia un servizio (copia) alla scaletta TG Locale dello stesso giorno */
+function sendLocal(e,id){
+  flushTxt();
+  const src=S[e]&&S[e].rows[id];
+  if(!src||e==='tl')return;
+  if(!(src.nome||src.titolo)){toast('Il servizio è vuoto, niente da inviare');return;}
+  const st=S.tl;
+  const dup=Object.values(st.rows).some(x=>x&&!x.x&&x.nome===src.nome&&x.titolo===src.titolo);
+  if(dup&&!confirm('Nel TG Locale c\'è già un servizio uguale. Inviarlo comunque?'))return;
+  const row=Object.assign(newRow(),{nome:src.nome,titolo:src.titolo,g:src.g,m:src.m,du:src.du||0});
+  const vuota=x=>x&&!x.nome&&!x.titolo&&!x.g&&!x.m&&!x.c1&&!x.x&&!x.du;
+  let slot=st.order.find(i=>i!=='P'&&vuota(st.rows[i])),order=st.order.slice();
+  const upd={};
+  if(!slot){slot=uid('n');order.push(slot);upd['tl.order']=order;}
+  upd['tl.rows.'+slot]=row;
+  patch(upd);
+  if(row.g)statsG(row.g,curDay.slice(0,7),1);
+  toast('Inviato al TG Locale');
+}
 function delRow(e,id){
   const r=S[e].rows[id];
   if(r&&r.c2&&!adminOn())return;
@@ -1319,6 +1344,7 @@ panelsEl.addEventListener('click',ev=>{
   if(a==='add')addRow(e,id);
   if(a==='del'&&!bt.disabled)delRow(e,id);
   if(a==='next'&&!bt.disabled)copyNext(e,id);
+  if(a==='tl'&&!bt.disabled)sendLocal(e,id);
   if(a==='no')patch({[e+'.rows.'+id+'.x']:!S[e].rows[id].x});
 });
 
@@ -1434,7 +1460,7 @@ $('#bClose').onclick=()=>$('#ov').classList.remove('on');
 $('#ov').onclick=e=>{if(e.target.id==='ov')$('#ov').classList.remove('on');};
 $('#admChk').onchange=e=>{document.body.classList.toggle('admin',e.target.checked);sync();};
 $('#bReset').onclick=()=>{
-  if(!confirm('Azzerare TUTTA la scaletta del '+longDate(curDay)+' (Prima Tivvù, Telenostra, Social e attività extra)? Non si può annullare.'))return;
+  if(!confirm('Azzerare TUTTA la scaletta del '+longDate(curDay)+' (Prima Tivvù, Telenostra, TG Locale, Social e attività extra)? Non si può annullare.'))return;
   dayRef.delete().catch(showErr);
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#ov').classList.remove('on');$('#stOv').classList.remove('on');}});
